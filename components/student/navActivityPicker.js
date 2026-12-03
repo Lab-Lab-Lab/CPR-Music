@@ -3,9 +3,15 @@ import { Form, ListGroup, Nav, Spinner } from 'react-bootstrap';
 import { useQuery } from 'react-query';
 import { getEnrollments, getStudentAssignments } from '../../api';
 
+// activity_type_name / activity_type_category can come back null for activities
+// added in the Django admin (Backend #45). Treat null as '' so one odd activity
+// can't crash the whole picker (#181).
+const categoryOf = (assignment) => assignment.activity_type_category ?? '';
+const nameOf = (assignment) => assignment.activity_type_name ?? '';
+
 // FIXME: probably should not need this function at all, this info should probably have come from the backend?
 function assnToKey(assignment, debugStr = '') {
-  if (assignment.activity_type_category.startsWith('Perform')) {
+  if (categoryOf(assignment).startsWith('Perform')) {
     // for Perform or PerformPost activities, need also Melody or Bassline
     return `${assignment.activity_type_category}/${assignment.activity_type_name}`;
   }
@@ -17,9 +23,9 @@ function assnToKey(assignment, debugStr = '') {
     ) {
       return 'Create';
     }
-    return `${assignment.activity_type_category}/${assignment.activity_type_name.toLowerCase()}`;
+    return `${assignment.activity_type_category}/${nameOf(assignment).toLowerCase()}`;
   }
-  if (assignment.activity_type_category.startsWith('Connect')) {
+  if (categoryOf(assignment).startsWith('Connect')) {
     return 'Connect';
   }
   return assignment.activity_type_category;
@@ -27,9 +33,9 @@ function assnToKey(assignment, debugStr = '') {
 
 // Full category/name path, used for grade routes which always need both segments
 function assnToGradeKey(assignment) {
-  const category = assignment.activity_type_category.startsWith('Connect')
+  const category = categoryOf(assignment).startsWith('Connect')
     ? 'Connect'
-    : assignment.activity_type_category.startsWith('Perform')
+    : categoryOf(assignment).startsWith('Perform')
       ? 'Perform'
       : assignment.activity_type_category;
   return `${category}/${assignment.activity_type_name}`;
@@ -37,7 +43,7 @@ function assnToGradeKey(assignment) {
 
 // FIXME: probably should not need this function at all, this info should probably have come from the backend?
 function assnToContent(assignment) {
-  let assnTypeCat = assignment.activity_type_category;
+  let assnTypeCat = categoryOf(assignment);
   if (assnTypeCat.startsWith('Perform') || assnTypeCat.startsWith('Connect')) {
     assnTypeCat = assnTypeCat.substring(0, 'Perform'.length);
   }
@@ -49,7 +55,7 @@ function assnToContent(assignment) {
     Connect: `${assnTypeCat}`,
   };
 
-  return contentByType[assnTypeCat];
+  return contentByType[assnTypeCat] ?? (nameOf(assignment) || assnTypeCat);
 }
 
 function NavActivityPicker(assignment) {
