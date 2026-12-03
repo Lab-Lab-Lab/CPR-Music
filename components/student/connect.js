@@ -29,7 +29,7 @@ export default function ConnectActivity() {
     loadedActivities &&
     activities &&
     activities?.[piece].filter((assn) =>
-      assn.activity_type_category.startsWith(actCategory),
+      (assn.activity_type_category ?? '').startsWith(actCategory),
     )?.[0];
   const assignmentId = assignment?.id;
   useEffect(() => {
