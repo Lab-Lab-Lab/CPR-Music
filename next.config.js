@@ -1,13 +1,14 @@
+const { buildInfo, writeVersionFile } = require('./scripts/build-info');
+
+// Build metadata, served statically at /version.json (written here so every
+// build, dev server and OpenNext build includes it) and, for now, at /api/version.
+const build = buildInfo();
+writeVersionFile(build);
+
 module.exports = {
-  // Build metadata, served at /api/version. GITHUB_SHA is set in the prod
-  // GitHub Action; WORKERS_CI_COMMIT_SHA in Cloudflare Workers Builds (dev).
   env: {
-    NEXT_PUBLIC_GIT_SHA:
-      process.env.GITHUB_SHA || process.env.WORKERS_CI_COMMIT_SHA || 'local',
-    NEXT_PUBLIC_APP_VERSION:
-      (process.env.GITHUB_EVENT_NAME === 'release' && process.env.GITHUB_REF_NAME) ||
-      process.env.WORKERS_CI_BRANCH ||
-      'dev',
+    NEXT_PUBLIC_GIT_SHA: build.commit,
+    NEXT_PUBLIC_APP_VERSION: build.version,
   },
   async rewrites() {
     return [

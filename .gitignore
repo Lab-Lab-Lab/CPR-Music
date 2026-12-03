@@ -35,6 +35,8 @@ yarn-error.log*
 
 # audio files for @mfwolffe DAW testing
 /public/sample_audio
+# written by scripts/build-info.js at build time
+/public/version.json
 # Sentry Config File
 .env.sentry-build-plugin
 
