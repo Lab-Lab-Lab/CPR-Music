@@ -1,6 +1,6 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { Button, Form } from 'react-bootstrap';
+import { Alert, Button, Form } from 'react-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchActivities,
@@ -14,6 +14,9 @@ export default function ConnectActivity() {
   const { slug, piece, actCategory } = router.query;
 
   const [reflection, setReflection] = useState('');
+  // #185: don't let a student turn in Connect with nothing written.
+  const [showEmptyError, setShowEmptyError] = useState(false);
+  const isEmpty = reflection.trim().length === 0;
   const dispatch = useDispatch();
   const userInfo = useSelector((state) => state.currentUser);
   useEffect(() => {
@@ -46,6 +49,10 @@ export default function ConnectActivity() {
   const submitAction = (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    if (isEmpty) {
+      setShowEmptyError(true);
+      return;
+    }
     dispatch(
       postConnect({
         slug,
@@ -73,11 +80,18 @@ export default function ConnectActivity() {
           name="response"
           id="response"
           rows="10"
+          aria-label="Your response"
           onChange={(e) => {
             setReflection(e.target.value);
+            setShowEmptyError(false);
           }}
           style={{ width: '100%' }}
         />
+        {showEmptyError && (
+          <Alert variant="warning">
+            Write your response in the box above before submitting.
+          </Alert>
+        )}
         <Button type="submit">Submit</Button>{' '}
         <StatusIndicator statusId={assignmentId ?? 'connect'} />
       </Form>
