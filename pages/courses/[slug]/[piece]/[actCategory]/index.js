@@ -33,7 +33,7 @@ export default function PerformMelody() {
         (assn) =>
           assn.piece_slug === piece &&
           (assn.activity_type_category === actCategory ||
-            assn.activity_type_category.split(' ')[0] === actCategory),
+            (assn.activity_type_category ?? '').split(' ')[0] === actCategory),
       )?.[0]?.id;
       dispatch(
         fetchSingleStudentAssignment({

@@ -36,11 +36,12 @@ jobs:
 
       - name: Verify the new build is live
         env:
-          URL: ${{ vars.PROD_NEXTAUTH_URL }}/api/version
+          URL: ${{ vars.PROD_NEXTAUTH_URL }}/version.json
           SHA: ${{ github.sha }}
         run: |
           for i in $(seq 1 40); do
-            body=$(curl -fsS --max-time 10 "$URL" || true)
+            # ?try=N skips any cache in front of the static file
+            body=$(curl -fsS --max-time 10 "$URL?try=$i" || true)
             echo "[$i] $body"
             if [[ "$body" == *"\"$SHA\""* ]]; then
               echo "Deployed: $SHA"

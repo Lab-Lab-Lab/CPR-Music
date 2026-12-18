@@ -2,6 +2,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Accordion from 'react-bootstrap/Accordion';
+import Alert from 'react-bootstrap/Alert';
 import {
   fetchActivities,
   fetchSingleStudentAssignment,
@@ -14,6 +15,8 @@ export default function RespondActivity() {
   const { slug, piece, actCategory } = router.query;
 
   const [reflection, setReflection] = useState('');
+  // #184: list what's missing instead of submitting an empty reflection.
+  const [missing, setMissing] = useState([]);
   const dispatch = useDispatch();
   const userInfo = useSelector((state) => state.currentUser);
   useEffect(() => {
@@ -45,6 +48,15 @@ export default function RespondActivity() {
   }, [slug, loadedActivities, activities]);
 
   const submitAction = ({ r, t, e, grader }) => {
+    const isRating = (v) => /^[1-5]$/.test(String(v ?? '').trim());
+    const nowMissing = [
+      ...(reflection.trim() ? [] : ['your written reflection']),
+      ...(isRating(r) ? [] : ['a Rhythm rating (1-5)']),
+      ...(isRating(t) ? [] : ['a Tone rating (1-5)']),
+      ...(isRating(e) ? [] : ['an Expression rating (1-5)']),
+    ];
+    setMissing(nowMissing);
+    if (nowMissing.length > 0) return;
     dispatch(
       postRespond({
         slug,
@@ -60,11 +72,18 @@ export default function RespondActivity() {
         className="response-form"
         id="response"
         rows="10"
+        aria-label="Your reflection"
         onChange={(e) => {
           setReflection(e.target.value);
+          if (missing.length) setMissing([]);
         }}
         style={{ width: '100%' }}
       />
+      {missing.length > 0 && (
+        <Alert variant="warning">
+          Before submitting, add {missing.join(', ')}.
+        </Alert>
+      )}
       <RTE submission={{ id: assignmentId }} submitAction={submitAction} />
       <h3>Rating Scales</h3>
       <Accordion

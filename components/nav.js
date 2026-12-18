@@ -44,6 +44,9 @@ function Navigation() {
             {piece && <NavActivityPicker />}
           </Nav>
           <Nav>
+            <Link href="/pieces" passHref legacyBehavior>
+              <Nav.Link>My pieces</Nav.Link>
+            </Link>
             <Link href="/studio" passHref legacyBehavior>
               <Nav.Link>Studio</Nav.Link>
             </Link>

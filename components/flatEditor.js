@@ -477,10 +477,11 @@ function FlatEditor({
               }),
         )
         .catch(onFlatEditorError);
-    } else if (scoreJSON && embed) {
-      // this is currently for the grade creativity screen
+    } else if ((scoreJSON || score?.['score-partwise']) && embed) {
+      // this is currently for the grade creativity screen, and for part
+      // transpositions stored as Flat score JSON (pieces from the wizard)
       embed
-        .loadJSON(scoreJSON)
+        .loadJSON(scoreJSON || score)
         .then(() => {
           setRefId(score.scoreId);
           if (edit) {

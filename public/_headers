@@ -2,3 +2,7 @@
 # https://opennext.js.org/cloudflare/caching#static-assets-caching
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+
+# Must always be fresh: the deploy workflow polls it to confirm the new build is live.
+/version.json
+  Cache-Control: no-store
