@@ -45,7 +45,13 @@ function FlatMelodyViewer({
 
     embed
       .ready()
-      .then(() => embed.loadFlatScore(loadParams))
+      // A part transposition's flatio is either a flat.io score reference or,
+      // for pieces proposed through the wizard, the Flat score JSON itself.
+      .then(() =>
+        score['score-partwise']
+          ? embed.loadJSON(score)
+          : embed.loadFlatScore(loadParams),
+      )
       .then(() => embed.getJSON())
       .then((jsonData) => onLoad && onLoad(JSON.stringify(jsonData)))
       .catch((e) => {

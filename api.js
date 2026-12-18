@@ -338,3 +338,84 @@ async function makeFormDataRequest(endpoint, method, formData) {
   assertResponse(response);
   return response.json();
 }
+// ---------------------------------------------------------------------------
+// New-piece wizard (/api/piece-drafts/)
+// ---------------------------------------------------------------------------
+
+// Errors from the wizard API keep the status and parsed body, so the wizard
+// can show validation messages and resolve save conflicts (409).
+export class DraftApiError extends Error {
+  constructor(status, data) {
+    super(
+      (data && (data.detail || JSON.stringify(data))) || `Request failed (${status})`,
+    );
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function draftRequest(endpoint, method = 'GET', body = null) {
+  const token = await getDjangoToken();
+  if (!token) throw new DraftApiError(401, { detail: 'Please sign in again.' });
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = { Authorization: `Token ${token}` };
+  if (body && !isForm) headers['Content-Type'] = 'application/json';
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_BACKEND_HOST}/api/piece-drafts/${endpoint}`,
+    {
+      method,
+      headers,
+      body: body ? (isForm ? body : JSON.stringify(body)) : null,
+    },
+  );
+  if (response.status === 204) return null;
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (_) {
+    /* empty or non-JSON body */
+  }
+  if (!response.ok) throw new DraftApiError(response.status, data);
+  return data;
+}
+
+export const getPieceDrafts = () => draftRequest('');
+export const getPieceDraft = (id) => draftRequest(`${id}/`);
+export const getPieceDraftOptions = () => draftRequest('options/');
+export const createPieceDraft = (details) => draftRequest('', 'POST', details);
+export const updatePieceDraft = (id, details) =>
+  draftRequest(`${id}/`, 'PATCH', details);
+export const deletePieceDraft = (id) => draftRequest(`${id}/`, 'DELETE');
+export const addPieceContributor = (id, username) =>
+  draftRequest(`${id}/contributors/`, 'POST', { username });
+export const removePieceContributor = (id, username) =>
+  draftRequest(`${id}/contributors/`, 'DELETE', { username });
+
+// items: [{ part_type, transposition, flatio, is_generated, base_updated_at }]
+export const savePieceTranspositions = (id, items, { force = false } = {}) =>
+  draftRequest(`${id}/transpositions/`, 'POST', { items, force });
+
+export function uploadPieceAccompaniment(id, file) {
+  const form = new FormData();
+  form.append('file', file);
+  return draftRequest(`${id}/accompaniment/`, 'POST', form);
+}
+export const removePieceAccompaniment = (id) =>
+  draftRequest(`${id}/accompaniment/`, 'DELETE');
+
+export function uploadPieceSample(id, { partType, instrument, file }) {
+  const form = new FormData();
+  form.append('part_type', partType);
+  if (instrument) form.append('instrument', instrument);
+  form.append('file', file);
+  return draftRequest(`${id}/samples/`, 'POST', form);
+}
+export const removePieceSample = (id, { partType, instrument }) =>
+  draftRequest(`${id}/samples/`, 'DELETE', {
+    part_type: partType,
+    instrument: instrument || null,
+  });
+
+export const submitPieceDraft = (id) => draftRequest(`${id}/submit/`, 'POST');
+export const withdrawPieceDraft = (id) =>
+  draftRequest(`${id}/withdraw/`, 'POST');
