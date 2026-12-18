@@ -19,7 +19,10 @@ const list = (value) =>
     .split(',')
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean);
-const BUCKETS = list(process.env.AUDIO_PROXY_BUCKETS || 'api-musiccpr-prod');
+const BUCKETS = list(
+  process.env.AUDIO_PROXY_BUCKETS ||
+    'api-musiccpr-prod,musiccpr-dev-470473177829-app-storage',
+);
 const ALLOWED_HOSTS = [
   'musiccpr.org',
   'api.musiccpr.org',
