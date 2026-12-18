@@ -354,14 +354,49 @@ export class DraftApiError extends Error {
   }
 }
 
-async function draftRequest(endpoint, method = 'GET', body = null) {
+// Only these sub-paths of /api/piece-drafts/ are ever requested, and a
+// piece id must be a plain number, so a crafted id taken from the page URL
+// (e.g. "../users") can't point an authenticated request anywhere else.
+const DRAFT_ACTIONS = [
+  '',
+  'options',
+  'contributors',
+  'transpositions',
+  'accompaniment',
+  'samples',
+  'submit',
+  'withdraw',
+];
+
+function draftPath(id, action = '') {
+  if (!DRAFT_ACTIONS.includes(action)) {
+    throw new DraftApiError(400, { detail: `Unknown action ${action}` });
+  }
+  let path = '';
+  if (id !== null) {
+    const idString = `${id}`;
+    if (!/^[1-9][0-9]*$/.test(idString)) {
+      throw new DraftApiError(404, { detail: 'No such piece.' });
+    }
+    path = `${Number(idString)}/`;
+  }
+  return action ? `${path}${action}/` : path;
+}
+
+async function draftRequest(
+  id,
+  action = '',
+  method = 'GET',
+  body = null,
+) {
+  const path = draftPath(id, action);
   const token = await getDjangoToken();
   if (!token) throw new DraftApiError(401, { detail: 'Please sign in again.' });
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers = { Authorization: `Token ${token}` };
   if (body && !isForm) headers['Content-Type'] = 'application/json';
   const response = await fetch(
-    `${process.env.NEXT_PUBLIC_BACKEND_HOST}/api/piece-drafts/${endpoint}`,
+    `${process.env.NEXT_PUBLIC_BACKEND_HOST}/api/piece-drafts/${path}`,
     {
       method,
       headers,
@@ -379,43 +414,43 @@ async function draftRequest(endpoint, method = 'GET', body = null) {
   return data;
 }
 
-export const getPieceDrafts = () => draftRequest('');
-export const getPieceDraft = (id) => draftRequest(`${id}/`);
-export const getPieceDraftOptions = () => draftRequest('options/');
-export const createPieceDraft = (details) => draftRequest('', 'POST', details);
+export const getPieceDrafts = () => draftRequest(null);
+export const getPieceDraft = (id) => draftRequest(id);
+export const getPieceDraftOptions = () => draftRequest(null, 'options');
+export const createPieceDraft = (details) =>
+  draftRequest(null, '', 'POST', details);
 export const updatePieceDraft = (id, details) =>
-  draftRequest(`${id}/`, 'PATCH', details);
-export const deletePieceDraft = (id) => draftRequest(`${id}/`, 'DELETE');
+  draftRequest(id, '', 'PATCH', details);
+export const deletePieceDraft = (id) => draftRequest(id, '', 'DELETE');
 export const addPieceContributor = (id, username) =>
-  draftRequest(`${id}/contributors/`, 'POST', { username });
+  draftRequest(id, 'contributors', 'POST', { username });
 export const removePieceContributor = (id, username) =>
-  draftRequest(`${id}/contributors/`, 'DELETE', { username });
+  draftRequest(id, 'contributors', 'DELETE', { username });
 
 // items: [{ part_type, transposition, flatio, is_generated, base_updated_at }]
 export const savePieceTranspositions = (id, items, { force = false } = {}) =>
-  draftRequest(`${id}/transpositions/`, 'POST', { items, force });
+  draftRequest(id, 'transpositions', 'POST', { items, force });
 
 export function uploadPieceAccompaniment(id, file) {
   const form = new FormData();
   form.append('file', file);
-  return draftRequest(`${id}/accompaniment/`, 'POST', form);
+  return draftRequest(id, 'accompaniment', 'POST', form);
 }
 export const removePieceAccompaniment = (id) =>
-  draftRequest(`${id}/accompaniment/`, 'DELETE');
+  draftRequest(id, 'accompaniment', 'DELETE');
 
 export function uploadPieceSample(id, { partType, instrument, file }) {
   const form = new FormData();
   form.append('part_type', partType);
   if (instrument) form.append('instrument', instrument);
   form.append('file', file);
-  return draftRequest(`${id}/samples/`, 'POST', form);
+  return draftRequest(id, 'samples', 'POST', form);
 }
 export const removePieceSample = (id, { partType, instrument }) =>
-  draftRequest(`${id}/samples/`, 'DELETE', {
+  draftRequest(id, 'samples', 'DELETE', {
     part_type: partType,
     instrument: instrument || null,
   });
 
-export const submitPieceDraft = (id) => draftRequest(`${id}/submit/`, 'POST');
-export const withdrawPieceDraft = (id) =>
-  draftRequest(`${id}/withdraw/`, 'POST');
+export const submitPieceDraft = (id) => draftRequest(id, 'submit', 'POST');
+export const withdrawPieceDraft = (id) => draftRequest(id, 'withdraw', 'POST');
