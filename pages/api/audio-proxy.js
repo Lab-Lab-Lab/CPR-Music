@@ -9,31 +9,46 @@
  */
 const MAX_BYTES = 100 * 1024 * 1024;
 
-// S3 bucket hosts, virtual-hosted (bucket.s3.amazonaws.com,
-// bucket.s3.us-east-1.amazonaws.com, bucket.s3-us-east-1.amazonaws.com) or
-// path-style (s3.amazonaws.com, s3.us-east-1.amazonaws.com).
-const S3_HOST = /^([a-z0-9][a-z0-9.-]*\.)?s3([.-][a-z0-9-]+)?\.amazonaws\.com$/;
+// The media buckets the backend stores audio in. Each is reachable at a few
+// S3 hostnames; set AUDIO_PROXY_BUCKETS (comma-separated) to add more, e.g.
+// the dev bucket, and AUDIO_PROXY_EXTRA_HOSTS for other exact hostnames such
+// as a CloudFront media domain.
+const S3_REGIONS = ['', 'us-east-1', 'us-east-2', 'us-west-1', 'us-west-2'];
+const list = (value) =>
+  (value || '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+const BUCKETS = list(process.env.AUDIO_PROXY_BUCKETS || 'api-musiccpr-prod');
+const ALLOWED_HOSTS = [
+  'musiccpr.org',
+  'api.musiccpr.org',
+  'dev-api.musiccpr.org',
+  ...BUCKETS.flatMap((bucket) =>
+    S3_REGIONS.map((region) =>
+      region
+        ? `${bucket}.s3.${region}.amazonaws.com`
+        : `${bucket}.s3.amazonaws.com`,
+    ),
+  ),
+  ...list(process.env.AUDIO_PROXY_EXTRA_HOSTS),
+];
 
-// Extra exact hostnames, comma-separated, e.g. a CloudFront media domain.
-const EXTRA_HOSTS = (process.env.AUDIO_PROXY_EXTRA_HOSTS || '')
-  .split(',')
-  .map((h) => h.trim().toLowerCase())
-  .filter(Boolean);
-
-export function isAllowedAudioUrl(parsed) {
-  const host = parsed.hostname.toLowerCase();
-  if (parsed.username || parsed.password) return false;
-  if (process.env.NODE_ENV !== 'production' && host === 'localhost') {
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+// The URL to fetch for a requested one, or null if it isn't allowed. The
+// host comes from ALLOWED_HOSTS, never from the request, so a request can
+// only choose the path within one of our media hosts.
+export function allowedAudioUrl(parsed) {
+  if (parsed.username || parsed.password) return null;
+  const requested = parsed.hostname.toLowerCase();
+  if (process.env.NODE_ENV !== 'production' && requested === 'localhost') {
+    const port = parsed.port === '' ? '' : `:${Number(parsed.port)}`;
+    return new URL(`${parsed.pathname}${parsed.search}`, `http://localhost${port}`);
   }
-  if (parsed.protocol !== 'https:') return false;
-  if (parsed.port && parsed.port !== '443') return false;
-  return (
-    S3_HOST.test(host) ||
-    host === 'musiccpr.org' ||
-    host.endsWith('.musiccpr.org') ||
-    EXTRA_HOSTS.includes(host)
-  );
+  if (parsed.protocol !== 'https:') return null;
+  if (parsed.port && parsed.port !== '443') return null;
+  const host = ALLOWED_HOSTS.find((h) => h === requested);
+  if (!host) return null;
+  return new URL(`${parsed.pathname}${parsed.search}`, `https://${host}`);
 }
 
 export default async function handler(req, res) {
@@ -45,21 +60,21 @@ export default async function handler(req, res) {
   const { url } = req.query;
   if (!url) return res.status(400).json({ error: 'Missing url parameter' });
 
-  // Only fetch media from S3 or our own hosts: not any *.amazonaws.com host
-  // (that includes anyone's EC2 instance or bucket), and never follow a
-  // redirect somewhere else.
+  // Only fetch from our own media hosts (it used to be any *.amazonaws.com
+  // host), and never follow a redirect somewhere else.
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
     return res.status(400).json({ error: 'Invalid URL' });
   }
-  if (!isAllowedAudioUrl(parsed)) {
+  const target = allowedAudioUrl(parsed);
+  if (!target) {
     return res.status(403).json({ error: 'Domain not allowed' });
   }
 
   try {
-    const upstream = await fetch(parsed.toString(), { redirect: 'manual' });
+    const upstream = await fetch(target, { redirect: 'manual' });
     if (upstream.status >= 300 && upstream.status < 400) {
       return res.status(502).json({ error: 'Upstream redirected' });
     }
