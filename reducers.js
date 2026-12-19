@@ -117,9 +117,23 @@ const mockEnrollments = { loaded: false, items: [] };
 const enrollmentsReducer = (state = mockEnrollments, { type, payload }) => {
   switch (type) {
     case types.Action.AddedRoster:
-      return { ...state, shouldInstrument: true };
+      return {
+        ...state,
+        shouldInstrument: true,
+        // students whose roster instrument we couldn't match, to show on
+        // the instruments page
+        lastImport: {
+          courseSlug: payload.courseSlug,
+          unmatched: payload.enrollments?.unmatched_instruments ?? [],
+        },
+      };
     case types.Action.GotEnrollments:
-      return { loaded: true, items: payload, shouldInstrument: false };
+      return {
+        loaded: true,
+        items: payload,
+        shouldInstrument: false,
+        lastImport: state.lastImport,
+      };
     case types.Action.DidInstrument:
       return { ...state, shouldInstrument: false };
   }
