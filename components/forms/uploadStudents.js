@@ -57,8 +57,12 @@ function UploadStudents() {
     <div className="my-5">
       <h2>Add Students</h2>
       <p>
-        Create a <abbr title="Comma-Separated Value">CSV</abbr> file with format
-        format <code>fullname,username,password,grade</code>
+        Create a <abbr title="Comma-Separated Value">CSV</abbr> file with the
+        format <code>fullname,username,password,grade,instrument</code>. The
+        instrument column is optional. Write it the way you normally would
+        (&ldquo;Trumpet&rdquo;, &ldquo;Alto Sax&rdquo;, &ldquo;Baritone
+        BC&rdquo;), and we&apos;ll match it to our instruments. Next you&apos;ll
+        see any we couldn&apos;t match, so you can choose them.
       </p>
       <p>
         We provide{' '}
